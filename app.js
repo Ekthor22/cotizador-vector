@@ -2,7 +2,7 @@
  * Los datos quedan solo en el teléfono (IndexedDB). Nada se envía a internet. */
 (function () {
   'use strict';
-  var C = window.CotCore, APPV = '1.1.0';
+  var C = window.CotCore, APPV = '1.2.0';
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var clp = C.clp, pc = C.pc, nf = C.nf;
@@ -209,7 +209,7 @@
     var p = S.pkg, h = '<div class="card"><h2>Datos</h2>';
     if (p) h += '<div class="kpis">' + kpi('Perfil', p.perfil === 'gerencia' ? 'Gerencia' : 'Vendedor', p.vendedor ? 'cartera de ' + esc(p.vendedor) : 'todos los clientes', p.perfil === 'gerencia' ? 'var(--gold)' : '#7c3aed') + kpi('Generado', (p.generado || '').slice(0, 10).split('-').reverse().join('-'), 'Dashboard ' + esc(p.dashboard || '')) +
       kpi('SKU', nf(Object.keys(p.skus || {}).length), 'mes ' + p.mes + '-' + p.anio) + kpi('Clientes', nf((p.clientes || []).length), nf(Object.keys(p.uc || {}).length) + ' con última compra') + '</div>';
-    h += '<button class="btn w" style="margin-top:10px" data-act="cargar">📂 ' + (p ? 'Actualizar' : 'Cargar') + ' archivo de datos</button><div class="mut" style="font-size:12px;margin-top:6px">Se genera en el Dashboard Vector: Cotizador → 📱 Datos Cotizador Android. Pásalo al teléfono por WhatsApp, Drive, correo o cable. Acepta .json, .zip y el winmail.dat de Outlook.</div></div>';
+    h += '<button class="btn w" style="margin-top:10px" data-act="cargar">📂 ' + (p ? 'Actualizar' : 'Cargar') + ' archivo de datos</button><div class="mut" style="font-size:12px;margin-top:6px">Se genera en el Dashboard Vector: Cotizador → 📱 Datos Cotizador Android. Pásalo al teléfono por WhatsApp, Drive, correo o cable. Acepta .json, .zip y el winmail.dat de Outlook. Atajo: en WhatsApp o el correo, mantén presionado el archivo → Compartir → Cotizador.</div></div>';
     if (p && p.perfil === 'gerencia') h += '<div class="card"><h2>Vista</h2><div class="seg"><button data-act="vista" data-v="gerencia" class="' + (S.aj.vista !== 'vendedor' ? 'on' : '') + '">Gerencia</button><button data-act="vista" data-v="vendedor" class="' + (S.aj.vista === 'vendedor' ? 'on' : '') + '">Como vendedor</button></div><div class="mut" style="font-size:12px;margin-top:6px">"Como vendedor" oculta costos y márgenes en pantalla.</div></div>';
     h += '<div class="card"><h2>Historial</h2>' + (S.hist.length ? '<div class="list">' + S.hist.slice().reverse().map(function (q) { return '<div class="it"><div class="grow"><div class="t">N° ' + esc(q.hdr.num) + ' · ' + esc(q.cliNom || 'sin cliente') + '</div><div class="s">' + new Date(q.fecha).toLocaleDateString('es-CL') + ' · ' + q.lines.length + ' líneas · ' + clp(q.total) + (q.mg != null ? ' · mg ' + pc(q.mg) : '') + '</div></div><button class="btn sec sm" data-act="histAbrir" data-id="' + q.id + '">Abrir</button><button class="btn sec sm" data-act="histDup" data-id="' + q.id + '">Copiar</button><button class="btn sec sm" data-act="histDel" data-id="' + q.id + '">✕</button></div>'; }).join('') + '</div>' : '<div class="empty">Sin cotizaciones guardadas</div>') + '</div>';
     h += '<div class="card"><h2>Mis datos para el PDF</h2><div class="grid2"><div><label class="f">Nombre</label><input id="aEm" value="' + esc(S.aj.emisor) + '"></div><div><label class="f">Cargo</label><input id="aCa" value="' + esc(S.aj.cargo) + '"></div><div><label class="f">Teléfono</label><input id="aFo" value="' + esc(S.aj.fono) + '"></div><div><label class="f">Correo</label><input id="aMa" value="' + esc(S.aj.mail) + '"></div><div><label class="f">Próximo N° de cotización</label><input type="number" id="aNum" value="' + esc(S.aj.nextNum) + '"></div></div></div>';
@@ -315,20 +315,30 @@
     if (!j) return Promise.reject(new Error(tnef ? 'El winmail.dat no trae el archivo de datos del cotizador' : 'No es un archivo de datos del Cotizador Vector'));
     var o = JSON.parse(new TextDecoder('utf-8').decode(j)); o.__origen = tnef ? 'winmail.dat (Outlook)' : ''; return Promise.resolve(o);
   }
-  $('#fileData').addEventListener('change', function () {
-    var f = this.files && this.files[0]; if (!f) return; var inp = this; toast('Leyendo ' + f.name + '…');
-    f.arrayBuffer().then(function (ab) { return extraerDatos(new Uint8Array(ab)); }).then(function (p) {
+  function cargarBytes(u8, nombre) {
+    toast('Leyendo ' + nombre + '…');
+    return extraerDatos(u8).then(function (p) {
       if (!p || p.app !== 'cotizador-vector' || !p.skus) throw new Error('No es un archivo de datos del Cotizador Vector');
       var orig = p.__origen; delete p.__origen;
       return IDB.set('pkg', p).then(function () { setPkg(p); if (S.tab === 'mas' && !S.lines.length) S.tab = 'cli'; save(); render(); after(); toast('Datos cargados' + (orig ? ' desde ' + orig : '') + ': ' + Object.keys(p.skus).length + ' SKU · ' + p.clientes.length + ' clientes'); });
-    }).catch(function (er) { alert('No pude leer el archivo: ' + er.message + '\n\nSi llegó por correo como winmail.dat, también puedes pedir que lo reenvíen en formato HTML o mandarlo por WhatsApp o Drive.'); }).then(function () { inp.value = ''; });
+    }).catch(function (er) { alert('No pude leer el archivo: ' + er.message + '\n\nSi llegó por correo como winmail.dat, también puedes pedir que lo reenvíen en formato HTML o mandarlo por WhatsApp o Drive.'); });
+  }
+  $('#fileData').addEventListener('change', function () {
+    var f = this.files && this.files[0], inp = this; if (!f) return;
+    f.arrayBuffer().then(function (ab) { return cargarBytes(new Uint8Array(ab), f.name); }).then(function () { inp.value = ''; });
   });
+  function recibirCompartido() { // archivo enviado con Compartir → Cotizador
+    if (!/[?&]compartido=1/.test(location.search) || !window.caches) return;
+    try { history.replaceState(null, '', location.pathname); } catch (e) { }
+    caches.open('cotizador-vector-share').then(function (c) { return c.match('archivo').then(function (res) { if (!res) { toast('No llegó ningún archivo'); return; } var nom = decodeURIComponent(res.headers.get('x-nombre') || 'archivo');
+      return res.arrayBuffer().then(function (ab) { return c.delete('archivo').then(function () { return cargarBytes(new Uint8Array(ab), nom); }); }); }); });
+  }
   function after() { if (S.tab === 'cli') cliRes(); if (S.tab === 'sku') skuRes(); }
 
   /* ───────── inicio ───────── */
   load();
   Promise.all([IDB.get('pkg').catch(function () { return null; }), IDB.get('hist').catch(function () { return null; })]).then(function (r) {
-    if (r[0]) setPkg(r[0]); S.hist = r[1] || []; if (!S.pkg) S.tab = 'cli'; render(); after();
+    if (r[0]) setPkg(r[0]); S.hist = r[1] || []; if (!S.pkg) S.tab = 'cli'; render(); after(); recibirCompartido();
   });
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(function () { });
   window._cot = { S: S, calc: calc, quote: quote, setPkg: setPkg };
