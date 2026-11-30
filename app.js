@@ -2,7 +2,7 @@
  * Los datos quedan solo en el teléfono (IndexedDB). Nada se envía a internet. */
 (function () {
   'use strict';
-  var C = window.CotCore, APPV = '1.2.1';
+  var C = window.CotCore, APPV = '1.3.0';
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var clp = C.clp, pc = C.pc, nf = C.nf;
@@ -103,7 +103,7 @@
     var l = idx != null && idx >= 0 ? S.lines[idx] : null;
     S.edit = l ? { sku: l.sku, q: l.q, lp: l.lp, d: l.d || 0, pr: l.pr || 0, idx: idx, modo: 'um' } : { sku: sku, q: 1, lp: lpCli(), d: 0, pr: +pr > 0 ? +pr : 0, idx: -1, modo: 'um' };
     var s = S.pkg.skus[S.edit.sku]; if (!l && s && s.pal && s.pal.u > 0 && s.um !== 'UN') { /* sugerencia: 1 pallet visible, cantidad 1 */ }
-    renderSheet(); $('#sheet').classList.add('on'); $('#sheet').scrollTop = 0;
+    renderSheet(); $('#sheet').classList.add('on'); var sb = $('#sheet .body'); if (sb) sb.scrollTop = 0;
   }
   function closeSheet() { $('#sheet').classList.remove('on'); S.edit = null; }
   function renderSheet() {
@@ -131,7 +131,7 @@
       (palOn ? '<div class="mut" style="font-size:12px;margin-top:6px">1 pallet = ' + nf(pal.u, 2) + ' ' + esc(s.um) + ' · ' + nf(r.q, 2) + ' ' + esc(s.um) + ' = <b>' + nf(r.nPal, 2) + ' pallets</b> <button class="btn sec sm" data-act="pal" data-n="1">1 pal.</button> <button class="btn sec sm" data-act="pal" data-n="2">2</button> <button class="btn sec sm" data-act="pal" data-n="5">5</button></div>' : '') +
       '<div id="ePrev">' + prevHTML(r) + '</div></div>';
     h += '</div><div class="foot">' + (E.idx >= 0 ? '<button class="btn bad" data-act="lineDel" data-i="' + E.idx + '">Eliminar</button>' : '') + '<button class="btn ok grow" data-act="lineSave">' + (E.idx >= 0 ? 'Guardar cambios' : '＋ Agregar a la cotización') + '</button></div>';
-    $('#sheet').innerHTML = h;
+    var ob = $('#sheet .body'), st = ob ? ob.scrollTop : 0; $('#sheet').innerHTML = h; var nb = $('#sheet .body'); if (nb) nb.scrollTop = st;
   }
   function prevHTML(r) {
     var g = isG(), a = (ucCli() || {})[r.sku], k = r.s && r.s.uk, ref = a || k;
@@ -222,7 +222,7 @@
   /* ───────── eventos ───────── */
   document.addEventListener('click', function (e) {
     var t = e.target.closest('[data-act],[data-tab]'); if (!t) return;
-    var tab = t.getAttribute('data-tab'); if (tab) { S.tab = tab; save(); render(); after(); window.scrollTo(0, 0); return; }
+    var tab = t.getAttribute('data-tab'); if (tab) { S.tab = tab; save(); render(); after(); $('#view').scrollTop = 0; return; }
     var a = t.getAttribute('data-act');
     switch (a) {
       case 'cargar': $('#fileData').click(); break;
@@ -251,7 +251,7 @@
         sharePdf(b, nombreArch(a === 'pdfG' ? 'Gerencia' : a === 'pdfC' ? 'Cliente' : 'Vendedor')); break;
       }
       case 'guardar': guardar(); break;
-      case 'nueva': if (S.lines.length && !confirm('¿Empezar una cotización nueva? La actual se guarda en el historial.')) break; if (S.lines.length) guardar(true); S.lines = []; S.hdr = newHdr(); S.tab = 'cli'; save(); render(); after(); window.scrollTo(0, 0); toast('Cotización N° ' + S.hdr.num + ': elige el cliente y agrega productos'); break;
+      case 'nueva': if (S.lines.length && !confirm('¿Empezar una cotización nueva? La actual se guarda en el historial.')) break; if (S.lines.length) guardar(true); S.lines = []; S.hdr = newHdr(); S.tab = 'cli'; save(); render(); after(); $('#view').scrollTop = 0; toast('Cotización N° ' + S.hdr.num + ': elige el cliente y agrega productos'); break;
       case 'histAbrir': case 'histDup': { var q = S.hist.filter(function (x) { return x.id === t.getAttribute('data-id'); })[0]; if (!q) break; S.lines = JSON.parse(JSON.stringify(q.lines)); S.cliId = q.cliId && IX.cliById[q.cliId] ? q.cliId : null; S.hdr = a === 'histDup' ? Object.assign(newHdr(), { glosa: q.hdr.glosa, validez: q.hdr.validez }) : Object.assign({}, q.hdr); S.tab = 'cot'; save(); render(); break; }
       case 'histDel': S.hist = S.hist.filter(function (x) { return x.id !== t.getAttribute('data-id'); }); IDB.set('hist', S.hist); render(); break;
       case 'vista': S.aj.vista = t.getAttribute('data-v'); save(); render(); break;
@@ -281,7 +281,7 @@
     if (t.id === 'hVend') { S.hdr.vend = t.value; save(); rerenderCot(); return; }
     if (t.id === 'eLp' && S.edit) { readSheet(); renderSheet(); return; }
   });
-  var rcT; function rerenderCot() { clearTimeout(rcT); rcT = setTimeout(function () { var y = window.scrollY, f = document.activeElement && document.activeElement.id; render(); if (f && $('#' + f)) { var el = $('#' + f); el.focus(); try { var v = el.value; el.value = ''; el.value = v; } catch (e) { } } window.scrollTo(0, y); }, 350); }
+  var rcT; function rerenderCot() { clearTimeout(rcT); rcT = setTimeout(function () { var y = $('#view').scrollTop, f = document.activeElement && document.activeElement.id; render(); if (f && $('#' + f)) { var el = $('#' + f); el.focus(); try { var v = el.value; el.value = ''; el.value = v; } catch (e) { } } $('#view').scrollTop = y; }, 350); }
   /* lectura robusta del archivo de datos: .json directo, winmail.dat de Outlook (TNEF), .zip o .gz */
   var SIG = '{"app":"cotizador-vector"';
   function inflate(bytes, fmt) { if (typeof DecompressionStream === 'undefined') return Promise.reject(new Error('Este navegador no descomprime archivos: envía el .json sin comprimir')); return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream(fmt))).arrayBuffer().then(function (b) { return new Uint8Array(b); }); }
