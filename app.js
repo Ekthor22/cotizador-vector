@@ -2,7 +2,7 @@
  * Los datos quedan solo en el teléfono (IndexedDB). Nada se envía a internet. */
 (function () {
   'use strict';
-  var C = window.CotCore, APPV = '1.2.0';
+  var C = window.CotCore, APPV = '1.2.1';
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var clp = C.clp, pc = C.pc, nf = C.nf;
@@ -50,19 +50,20 @@
   function rutTxt(c) { return c.rut && String(c.rut).length >= 7 ? C.rutFmt(c.rut) : (c.rut || c.id); }
 
   function header() {
-    var p = S.pkg, ch = $('#hchip'), sub = $('#hsub');
+    var p = S.pkg, ch = $('#hchip'), sub = $('#hsub'); var hcN = $('#hcotn'); if (hcN) hcN.textContent = S.lines.length;
     if (!p) { ch.className = 'chip'; ch.textContent = 'sin datos'; sub.textContent = 'Grupo Vector · carga el archivo de datos'; return; }
     ch.className = 'chip ' + (isG() ? 'g' : 'v'); ch.textContent = isG() ? 'Gerencia' : 'Vendedor' + (p.vendedor ? ' · ' + p.vendedor.split(' ')[0] : '');
     sub.textContent = 'Datos ' + (p.generado || '').slice(0, 10).split('-').reverse().join('-') + ' · ' + (p.dashboard || '');
-    var b = $('#nbadge'); b.hidden = !S.lines.length; b.textContent = S.lines.length;
+    var b = $('#nbadge'); b.hidden = !S.lines.length; b.textContent = S.lines.length; var hc = $('#hcotn'); if (hc) hc.textContent = S.lines.length;
     document.querySelectorAll('nav button').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-tab') === S.tab); });
   }
   function render() { header(); var v = $('#view'); if (!S.pkg && S.tab !== 'mas') { v.innerHTML = sinDatos(); return; } v.innerHTML = ({ cli: vCli, sku: vSku, cot: vCot, mas: vMas }[S.tab] || vCli)(); }
   function sinDatos() { return '<div class="card"><h2>Bienvenido</h2><p>Carga el archivo de datos que genera el <b>Dashboard Vector</b> (Cotizador → <b>📱 Datos Cotizador Android</b>). Queda guardado solo en este teléfono.</p><button class="btn w" data-act="cargar">📂 Cargar archivo de datos</button><p class="mut" style="font-size:12px">Perfil Gerencia: con costos y margen. Perfil Vendedor: sin costos (clase ABCD).</p></div>'; }
 
   /* ───────── CLIENTE ───────── */
+  function irCot() { return S.lines.length ? '<button class="btn dark w" data-tab="cot" style="margin-bottom:10px">🧾 Ver cotización · ' + S.lines.length + ' línea' + (S.lines.length > 1 ? 's' : '') + ' · ' + clp(calc().t.neto) + '</button>' : ''; }
   function vCli() {
-    var c = cli(), h = '<div class="card"><div class="row"><input id="qCli" placeholder="Buscar cliente: nombre, RUT, comuna, vendedor…" value="' + esc(S.qCli) + '" autocomplete="off">' + (c ? '<button class="btn sec sm" data-act="cliQuitar">Quitar</button>' : '') + '</div><div id="cliRes" class="list"></div></div>';
+    var c = cli(), h = irCot() + '<div class="card"><div class="row"><input id="qCli" placeholder="Buscar cliente: nombre, RUT, comuna, vendedor…" value="' + esc(S.qCli) + '" autocomplete="off">' + (c ? '<button class="btn sec sm" data-act="cliQuitar">Quitar</button>' : '') + '</div><div id="cliRes" class="list"></div></div>';
     if (c) h += cliCard(c); else h += '<div class="empty">Elige un cliente para usar su lista de precios (LP01 / LP07), su deuda y su última compra.<br>También puedes cotizar sin cliente.</div>';
     return h;
   }
@@ -91,7 +92,7 @@
   }
 
   /* ───────── PRODUCTO ───────── */
-  function vSku() { return '<div class="card"><input id="qSku" placeholder="Buscar SKU o descripción: rombo 1,5, alambre púa, 120271…" value="' + esc(S.qSku) + '" autocomplete="off"><div class="mut" style="font-size:12px;margin-top:6px">' + (cli() ? 'Precios en ' + C.LISTAS[lpCli()] + ' para ' + esc(cli().nom) : 'Sin cliente: precios en LP01') + '</div></div><div class="card list" id="skuRes"></div>'; }
+  function vSku() { return irCot() + '<div class="card"><input id="qSku" placeholder="Buscar SKU o descripción: rombo 1,5, alambre púa, 120271…" value="' + esc(S.qSku) + '" autocomplete="off"><div class="mut" style="font-size:12px;margin-top:6px">' + (cli() ? 'Precios en ' + C.LISTAS[lpCli()] + ' para ' + esc(cli().nom) : 'Sin cliente: precios en LP01') + '</div></div><div class="card list" id="skuRes"></div>'; }
   function skuRes() {
     var box = $('#skuRes'); if (!box) return; var R = S.qSku ? buscar(IX.sku, S.qSku, 60) : IX.sku.slice(0, 25), lp = lpCli(), uc = ucCli() || {};
     box.innerHTML = (S.qSku ? '' : '<div class="k" style="margin-bottom:4px">Más vendidos (90 días)</div>') + (R.length ? R.map(function (x) { var s = x.s, pl = C.precioLista(s, lp), st = s.st;
@@ -146,7 +147,7 @@
   /* ───────── COTIZACIÓN ───────── */
   function vCot() {
     var c = cli(), H = S.hdr, X = calc(), R = X.R, t = X.t, g = isG(), dv = c && c.deu ? c.deu.v : 0;
-    var h = '<div class="card"><div class="row wrap"><div class="grow"><div class="k">Cotización N°</div><div class="v">' + esc(H.num) + '</div></div><div class="grow"><div class="k">Cliente</div><div class="b" style="font-size:14px">' + (c ? esc(c.nom) : '<span class="warn">sin cliente</span>') + '</div><div class="mut" style="font-size:12px">' + (c ? [C.LISTAS[c.lp], c.ven].filter(Boolean).map(esc).join(' · ') : '') + '</div></div></div>' +
+    var h = '<div class="grid2" style="margin-bottom:10px"><button class="btn ok" data-act="nueva">🆕 Nueva cotización</button><button class="btn sec" data-act="guardar"' + (R.length ? '' : ' disabled') + '>💾 Guardar</button></div><div class="card"><div class="row wrap"><div class="grow"><div class="k">Cotización N°</div><div class="v">' + esc(H.num) + '</div></div><div class="grow"><div class="k">Cliente</div><div class="b" style="font-size:14px">' + (c ? esc(c.nom) : '<span class="warn">sin cliente</span>') + '</div><div class="mut" style="font-size:12px">' + (c ? [C.LISTAS[c.lp], c.ven].filter(Boolean).map(esc).join(' · ') : '') + '</div></div></div>' +
       '<div class="grid3" style="margin-top:8px"><div><label class="f">Validez (días)</label><input type="number" id="hVal" value="' + esc(H.validez) + '"></div><div><label class="f">OC cliente</label><input id="hOc" value="' + esc(H.oc) + '"></div><div><label class="f">Dcto. global %</label><input type="number" inputmode="decimal" id="hDg" value="' + (H.dG || '') + '" placeholder="0"></div></div>' +
       '<label class="f" style="margin-top:8px">Observaciones</label><textarea id="hGl" rows="2">' + esc(H.glosa) + '</textarea></div>';
     if (!R.length) return h + '<div class="empty">Agrega productos desde <b>Producto</b> o desde la última compra del cliente.</div>' + botones(false);
@@ -250,7 +251,7 @@
         sharePdf(b, nombreArch(a === 'pdfG' ? 'Gerencia' : a === 'pdfC' ? 'Cliente' : 'Vendedor')); break;
       }
       case 'guardar': guardar(); break;
-      case 'nueva': if (S.lines.length && !confirm('¿Empezar una cotización nueva? La actual se guarda en el historial.')) break; if (S.lines.length) guardar(true); S.lines = []; S.hdr = newHdr(); save(); render(); break;
+      case 'nueva': if (S.lines.length && !confirm('¿Empezar una cotización nueva? La actual se guarda en el historial.')) break; if (S.lines.length) guardar(true); S.lines = []; S.hdr = newHdr(); S.tab = 'cli'; save(); render(); after(); window.scrollTo(0, 0); toast('Cotización N° ' + S.hdr.num + ': elige el cliente y agrega productos'); break;
       case 'histAbrir': case 'histDup': { var q = S.hist.filter(function (x) { return x.id === t.getAttribute('data-id'); })[0]; if (!q) break; S.lines = JSON.parse(JSON.stringify(q.lines)); S.cliId = q.cliId && IX.cliById[q.cliId] ? q.cliId : null; S.hdr = a === 'histDup' ? Object.assign(newHdr(), { glosa: q.hdr.glosa, validez: q.hdr.validez }) : Object.assign({}, q.hdr); S.tab = 'cot'; save(); render(); break; }
       case 'histDel': S.hist = S.hist.filter(function (x) { return x.id !== t.getAttribute('data-id'); }); IDB.set('hist', S.hist); render(); break;
       case 'vista': S.aj.vista = t.getAttribute('data-v'); save(); render(); break;

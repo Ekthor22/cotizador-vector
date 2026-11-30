@@ -2,7 +2,8 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light only">
 <title>Cotizador Vector</title>
 <meta name="theme-color" content="#0b1433">
 <meta name="description" content="Cotizador comercial de Grupo Vector para Android: clientes, SKU, última compra, stock, margen y PDF.">
@@ -11,16 +12,17 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
 <style>
-:root{--navy:#0b1433;--blue:#1e3a8a;--blue2:#1d4ed8;--bg:#eef2f7;--card:#fff;--txt:#0f172a;--mut:#64748b;--line:#e2e8f0;--ok:#15803d;--warn:#c2410c;--bad:#b91c1c;--gold:#fbbf24;--teal:#0f766e;--A:#15803d;--B:#1d4ed8;--C:#c2410c;--D:#b91c1c}
+:root{color-scheme:light only;--navy:#0b1433;--blue:#1e3a8a;--blue2:#1d4ed8;--bg:#eef2f7;--card:#fff;--txt:#0f172a;--mut:#64748b;--line:#e2e8f0;--ok:#15803d;--warn:#c2410c;--bad:#b91c1c;--gold:#fbbf24;--teal:#0f766e;--A:#15803d;--B:#1d4ed8;--C:#c2410c;--D:#b91c1c}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-header{position:sticky;top:0;z-index:20;background:var(--navy);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;align-items:center;gap:10px}
+header{position:sticky;top:0;z-index:20;background:var(--navy);color:#fff;padding:max(10px,env(safe-area-inset-top)) 12px 10px;display:flex;align-items:center;gap:8px}
+header .hb{border:0;border-radius:10px;background:#1e3a8a;color:#fff;font:inherit;font-size:13px;font-weight:800;padding:8px 10px;white-space:nowrap}
 header h1{font-size:17px;margin:0;flex:1;font-weight:800;letter-spacing:.2px}
 header h1 small{display:block;font-size:11px;font-weight:500;color:#cbd5e1;letter-spacing:0}
 .chip{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:#334155;color:#fff;white-space:nowrap}
 .chip.g{background:var(--gold);color:var(--navy)}.chip.v{background:#7c3aed}
-main{padding:12px 12px 96px;max-width:900px;margin:0 auto}
-nav{position:fixed;bottom:0;left:0;right:0;z-index:30;background:#fff;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+main{padding:12px 12px calc(110px + env(safe-area-inset-bottom));max-width:900px;margin:0 auto}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:30;background:#fff;border-top:1px solid var(--line);display:flex;padding-bottom:max(6px,env(safe-area-inset-bottom));box-shadow:0 -2px 10px rgba(15,23,42,.08)}
 nav button{flex:1;border:0;background:none;padding:8px 2px 9px;font-size:11px;color:var(--mut);font-weight:600;position:relative}
 nav button b{display:block;font-size:20px;line-height:1.1}
 nav button.on{color:var(--blue2)}
@@ -45,6 +47,7 @@ label.f{display:block;font-size:11px;font-weight:700;color:var(--mut);margin:0 0
 .cls{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:22px;padding:0 6px;border-radius:6px;color:#fff;font-weight:800;font-size:13px}
 .cls.A{background:var(--A)}.cls.B{background:var(--B)}.cls.C{background:var(--C)}.cls.D{background:var(--D)}.cls.x{background:#94a3b8}
 .ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}.mut{color:var(--mut)}.r{text-align:right}.b{font-weight:800}
+.btn.ok,.btn.bad,.btn.dark{color:#fff}.btn.sec{color:var(--txt)}
 .al{font-size:12.5px;padding:7px 9px;border-radius:9px;margin:5px 0;background:#f1f5f9}
 .al.l0{background:#ecfdf5;color:#065f46}.al.l1{background:#eff6ff;color:#1e3a8a}.al.l2{background:#fff7ed;color:#9a3412}.al.l3{background:#fef2f2;color:#991b1b}
 table.t{width:100%;border-collapse:collapse;font-size:12.5px}
@@ -53,14 +56,14 @@ table.t td{padding:6px;border-bottom:1px solid var(--line);vertical-align:top}
 .tw{overflow:auto;max-height:420px;border:1px solid var(--line);border-radius:10px}
 .ln{border:1px solid var(--line);border-radius:12px;padding:10px;margin:0 0 8px;background:#fff}
 .ln.w3{border-left:5px solid var(--bad)}.ln.w2{border-left:5px solid var(--warn)}.ln.w1,.ln.w0{border-left:5px solid var(--ok)}
-.sheet{position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto;display:none;padding:0 0 90px}
+.sheet{position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto;display:none;padding:0 0 calc(100px + env(safe-area-inset-bottom))}
 .sheet.on{display:block}
-.sheet .top{position:sticky;top:0;z-index:2;background:var(--navy);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;display:flex;gap:10px;align-items:center}
+.sheet .top{position:sticky;top:0;z-index:2;background:var(--navy);color:#fff;padding:max(10px,env(safe-area-inset-top)) 12px 10px;display:flex;gap:10px;align-items:center}
 .sheet .top .grow{font-weight:800}
 .sheet .body{padding:12px;max-width:900px;margin:0 auto}
-.sheet .foot{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;z-index:3}
+.sheet .foot{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);padding:10px 12px max(10px,env(safe-area-inset-bottom));display:flex;gap:8px;z-index:3}
 .seg{display:flex;background:#e2e8f0;border-radius:10px;padding:3px}.seg button{flex:1;border:0;background:none;padding:7px;border-radius:8px;font:inherit;font-size:13px;font-weight:700;color:var(--mut)}.seg button.on{background:#fff;color:var(--blue2);box-shadow:0 1px 2px rgba(0,0,0,.1)}
-.toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 14px;border-radius:10px;font-size:13px;z-index:99;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%}
+.toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 14px;border-radius:10px;font-size:13px;z-index:99;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%}
 .toast.on{opacity:1}
 .empty{text-align:center;color:var(--mut);padding:26px 10px;font-size:14px}
 .bar{height:10px;border-radius:6px;background:#e2e8f0;overflow:hidden;display:flex}.bar span{display:block;height:100%}
@@ -71,7 +74,7 @@ table.t td{padding:6px;border-bottom:1px solid var(--line);vertical-align:top}
 </style>
 </head>
 <body>
-<header><h1>Cotizador Vector<small id="hsub">Grupo Vector</small></h1><span id="hchip" class="chip">sin datos</span></header>
+<header><h1>Cotizador Vector<small id="hsub">Grupo Vector</small></h1><span id="hchip" class="chip">sin datos</span><button class="hb" data-tab="cot" id="hcot" title="Ver la cotización">🧾 <span id="hcotn">0</span></button><button class="hb" data-act="nueva" title="Nueva cotización" style="background:var(--teal)">＋</button></header>
 <main id="view"></main>
 <nav id="nav">
   <button data-tab="cli"><b>👤</b>Cliente</button>
