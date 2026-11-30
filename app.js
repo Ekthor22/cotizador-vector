@@ -2,7 +2,7 @@
  * Los datos quedan solo en el teléfono (IndexedDB). Nada se envía a internet. */
 (function () {
   'use strict';
-  var C = window.CotCore, APPV = '1.0.0';
+  var C = window.CotCore, APPV = '1.1.0';
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var clp = C.clp, pc = C.pc, nf = C.nf;
@@ -209,7 +209,7 @@
     var p = S.pkg, h = '<div class="card"><h2>Datos</h2>';
     if (p) h += '<div class="kpis">' + kpi('Perfil', p.perfil === 'gerencia' ? 'Gerencia' : 'Vendedor', p.vendedor ? 'cartera de ' + esc(p.vendedor) : 'todos los clientes', p.perfil === 'gerencia' ? 'var(--gold)' : '#7c3aed') + kpi('Generado', (p.generado || '').slice(0, 10).split('-').reverse().join('-'), 'Dashboard ' + esc(p.dashboard || '')) +
       kpi('SKU', nf(Object.keys(p.skus || {}).length), 'mes ' + p.mes + '-' + p.anio) + kpi('Clientes', nf((p.clientes || []).length), nf(Object.keys(p.uc || {}).length) + ' con última compra') + '</div>';
-    h += '<button class="btn w" style="margin-top:10px" data-act="cargar">📂 ' + (p ? 'Actualizar' : 'Cargar') + ' archivo de datos</button><div class="mut" style="font-size:12px;margin-top:6px">Se genera en el Dashboard Vector: Cotizador → 📱 Datos Cotizador Android. Pásalo al teléfono por WhatsApp, Drive o cable.</div></div>';
+    h += '<button class="btn w" style="margin-top:10px" data-act="cargar">📂 ' + (p ? 'Actualizar' : 'Cargar') + ' archivo de datos</button><div class="mut" style="font-size:12px;margin-top:6px">Se genera en el Dashboard Vector: Cotizador → 📱 Datos Cotizador Android. Pásalo al teléfono por WhatsApp, Drive, correo o cable. Acepta .json, .zip y el winmail.dat de Outlook.</div></div>';
     if (p && p.perfil === 'gerencia') h += '<div class="card"><h2>Vista</h2><div class="seg"><button data-act="vista" data-v="gerencia" class="' + (S.aj.vista !== 'vendedor' ? 'on' : '') + '">Gerencia</button><button data-act="vista" data-v="vendedor" class="' + (S.aj.vista === 'vendedor' ? 'on' : '') + '">Como vendedor</button></div><div class="mut" style="font-size:12px;margin-top:6px">"Como vendedor" oculta costos y márgenes en pantalla.</div></div>';
     h += '<div class="card"><h2>Historial</h2>' + (S.hist.length ? '<div class="list">' + S.hist.slice().reverse().map(function (q) { return '<div class="it"><div class="grow"><div class="t">N° ' + esc(q.hdr.num) + ' · ' + esc(q.cliNom || 'sin cliente') + '</div><div class="s">' + new Date(q.fecha).toLocaleDateString('es-CL') + ' · ' + q.lines.length + ' líneas · ' + clp(q.total) + (q.mg != null ? ' · mg ' + pc(q.mg) : '') + '</div></div><button class="btn sec sm" data-act="histAbrir" data-id="' + q.id + '">Abrir</button><button class="btn sec sm" data-act="histDup" data-id="' + q.id + '">Copiar</button><button class="btn sec sm" data-act="histDel" data-id="' + q.id + '">✕</button></div>'; }).join('') + '</div>' : '<div class="empty">Sin cotizaciones guardadas</div>') + '</div>';
     h += '<div class="card"><h2>Mis datos para el PDF</h2><div class="grid2"><div><label class="f">Nombre</label><input id="aEm" value="' + esc(S.aj.emisor) + '"></div><div><label class="f">Cargo</label><input id="aCa" value="' + esc(S.aj.cargo) + '"></div><div><label class="f">Teléfono</label><input id="aFo" value="' + esc(S.aj.fono) + '"></div><div><label class="f">Correo</label><input id="aMa" value="' + esc(S.aj.mail) + '"></div><div><label class="f">Próximo N° de cotización</label><input type="number" id="aNum" value="' + esc(S.aj.nextNum) + '"></div></div></div>';
@@ -281,15 +281,47 @@
     if (t.id === 'eLp' && S.edit) { readSheet(); renderSheet(); return; }
   });
   var rcT; function rerenderCot() { clearTimeout(rcT); rcT = setTimeout(function () { var y = window.scrollY, f = document.activeElement && document.activeElement.id; render(); if (f && $('#' + f)) { var el = $('#' + f); el.focus(); try { var v = el.value; el.value = ''; el.value = v; } catch (e) { } } window.scrollTo(0, y); }, 350); }
+  /* lectura robusta del archivo de datos: .json directo, winmail.dat de Outlook (TNEF), .zip o .gz */
+  var SIG = '{"app":"cotizador-vector"';
+  function inflate(bytes, fmt) { if (typeof DecompressionStream === 'undefined') return Promise.reject(new Error('Este navegador no descomprime archivos: envía el .json sin comprimir')); return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream(fmt))).arrayBuffer().then(function (b) { return new Uint8Array(b); }); }
+  function u16(b, o) { return b[o] | (b[o + 1] << 8); }
+  function u32(b, o) { return (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0; }
+  function zipEntries(b) { // directorio central del .zip
+    for (var e = b.length - 22; e >= Math.max(0, b.length - 66000); e--) if (u32(b, e) === 0x06054b50) break;
+    if (e < 0 || u32(b, e) !== 0x06054b50) throw new Error('ZIP dañado');
+    var n = u16(b, e + 10), o = u32(b, e + 16), out = [];
+    for (var k = 0; k < n; k++) { if (u32(b, o) !== 0x02014b50) break; var m = u16(b, o + 10), cs = u32(b, o + 20), nl = u16(b, o + 28), xl = u16(b, o + 30), cl = u16(b, o + 32), lo = u32(b, o + 42), name = new TextDecoder().decode(b.subarray(o + 46, o + 46 + nl));
+      var ds = lo + 30 + u16(b, lo + 26) + u16(b, lo + 28); out.push({ name: name, m: m, data: b.subarray(ds, ds + cs) }); o += 46 + nl + xl + cl; }
+    return out;
+  }
+  function buscarJSON(b) { // ubica {"app":"cotizador-vector"…} dentro de cualquier envoltorio (TNEF, correo, etc.) y lo recorta por llaves
+    var sig = new TextEncoder().encode(SIG), i, j;
+    outer: for (i = 0; i <= b.length - sig.length; i++) { if (b[i] !== 123) continue; for (j = 1; j < sig.length; j++) if (b[i + j] !== sig[j]) continue outer; break; }
+    if (i > b.length - sig.length) return null;
+    var depth = 0, str = false, escp = false;
+    for (j = i; j < b.length; j++) { var c = b[j]; if (str) { if (escp) escp = false; else if (c === 92) escp = true; else if (c === 34) str = false; continue; } if (c === 34) str = true; else if (c === 123) depth++; else if (c === 125) { depth--; if (depth === 0) return b.subarray(i, j + 1); } }
+    return null;
+  }
+  function extraerDatos(b, nivel) {
+    nivel = nivel || 0; if (nivel > 3) return Promise.reject(new Error('Archivo demasiado anidado'));
+    if (b[0] === 0x1f && b[1] === 0x8b) return inflate(b, 'gzip').then(function (x) { return extraerDatos(x, nivel + 1); });
+    if (b[0] === 0x50 && b[1] === 0x4b && b[2] === 3 && b[3] === 4) {
+      var E = zipEntries(b).filter(function (e) { return !/\/$/.test(e.name); }); E.sort(function (a, c) { return (/\.json$/i.test(c.name) ? 1 : 0) - (/\.json$/i.test(a.name) ? 1 : 0); });
+      var tryE = function (k) { if (k >= E.length) return Promise.reject(new Error('El ZIP no trae el archivo de datos del cotizador')); var e = E[k]; var p = e.m === 0 ? Promise.resolve(e.data) : e.m === 8 ? inflate(e.data, 'deflate-raw') : Promise.reject(new Error('compresión no soportada'));
+        return p.then(function (x) { return extraerDatos(x, nivel + 1); }).catch(function () { return tryE(k + 1); }); };
+      return tryE(0);
+    }
+    var tnef = u32(b, 0) === 0x223e9f78, j = buscarJSON(b);
+    if (!j) return Promise.reject(new Error(tnef ? 'El winmail.dat no trae el archivo de datos del cotizador' : 'No es un archivo de datos del Cotizador Vector'));
+    var o = JSON.parse(new TextDecoder('utf-8').decode(j)); o.__origen = tnef ? 'winmail.dat (Outlook)' : ''; return Promise.resolve(o);
+  }
   $('#fileData').addEventListener('change', function () {
-    var f = this.files && this.files[0]; if (!f) return; var rd = new FileReader();
-    rd.onload = function () {
-      try {
-        var p = JSON.parse(rd.result); if (!p || p.app !== 'cotizador-vector' || !p.skus) throw new Error('No es un archivo de datos del Cotizador Vector');
-        IDB.set('pkg', p).then(function () { setPkg(p); if (S.tab === 'mas' && !S.lines.length) S.tab = 'cli'; save(); render(); after(); toast('Datos cargados: ' + Object.keys(p.skus).length + ' SKU · ' + p.clientes.length + ' clientes'); });
-      } catch (er) { alert('No pude leer el archivo: ' + er.message); }
-    };
-    rd.readAsText(f); this.value = '';
+    var f = this.files && this.files[0]; if (!f) return; var inp = this; toast('Leyendo ' + f.name + '…');
+    f.arrayBuffer().then(function (ab) { return extraerDatos(new Uint8Array(ab)); }).then(function (p) {
+      if (!p || p.app !== 'cotizador-vector' || !p.skus) throw new Error('No es un archivo de datos del Cotizador Vector');
+      var orig = p.__origen; delete p.__origen;
+      return IDB.set('pkg', p).then(function () { setPkg(p); if (S.tab === 'mas' && !S.lines.length) S.tab = 'cli'; save(); render(); after(); toast('Datos cargados' + (orig ? ' desde ' + orig : '') + ': ' + Object.keys(p.skus).length + ' SKU · ' + p.clientes.length + ' clientes'); });
+    }).catch(function (er) { alert('No pude leer el archivo: ' + er.message + '\n\nSi llegó por correo como winmail.dat, también puedes pedir que lo reenvíen en formato HTML o mandarlo por WhatsApp o Drive.'); }).then(function () { inp.value = ''; });
   });
   function after() { if (S.tab === 'cli') cliRes(); if (S.tab === 'sku') skuRes(); }
 

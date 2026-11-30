@@ -29,7 +29,7 @@ Los costos, márgenes y clientes **no se suben a GitHub**. Funciona así:
 2. Se elige el perfil:
    - **Gerencia**: con costos y margen.
    - **Vendedor**: sin costos ni márgenes, solo ABCD. Se puede limitar a la cartera de un vendedor.
-3. El archivo `cotizador_vector_datos_….json` se pasa al teléfono por WhatsApp, Drive o cable.
+3. El archivo `cotizador_vector_datos_….json` se pasa al teléfono por WhatsApp, Drive, correo o cable. La app también lo lee comprimido (.zip, .gz) y dentro del `winmail.dat` que genera Outlook cuando el correo sale en texto enriquecido.
 4. En la app: **Más → Cargar archivo de datos**. Queda guardado solo en el teléfono (IndexedDB) hasta que se cargue uno nuevo.
 
 El archivo incluye SKU (precios, ABCD, stock, OC/ETA, pallets, rotación y última venta), clientes (lista LP01/LP07 según región y vendedor, deuda), última compra del año por cliente y SKU, venta y margen por vendedor (mes y año) con su meta, y el margen del mes por subgrupo del canal Ferretería.
