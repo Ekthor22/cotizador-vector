@@ -1,3 +1,11 @@
 cotizador_vector_datos_*.json
 *.pdf
 .DS_Store
+android/app/src/main/assets/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.p12
+*.jks
+*.keystore

@@ -2,7 +2,7 @@
  * Los datos quedan solo en el teléfono (IndexedDB). Nada se envía a internet. */
 (function () {
   'use strict';
-  var C = window.CotCore, APPV = '1.3.1';
+  var C = window.CotCore, APPV = '1.4.0', NATIVO = !!(window.AndroidBridge && window.AndroidBridge.sharePdf);
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var clp = C.clp, pc = C.pc, nf = C.nf;
@@ -197,7 +197,9 @@
   function quote() { var X = calc(), c = cli(), vs = vendSel(); return { cli: c, R: X.R, tot: X.t, hdr: Object.assign({}, S.hdr, { emisor: [S.aj.emisor, S.aj.cargo].filter(Boolean).join(' · '), fono: [S.aj.fono, S.aj.mail].filter(Boolean).join(' · ') }), pkg: S.pkg, ucCli: ucCli(), vend: vs ? S.pkg.vend[vs] : null, vendNombre: vs, vendedor: c && c.ven,
     politica: C.dctoPolitica(C.totales(S.lines.map(function (l) { return C.linea(l, { pkg: S.pkg, manual: S.manual, dG: 0 }); })), { fid: S.hdr.fid, contado: S.hdr.contado, vencida: c && c.deu ? c.deu.v : 0 }) }; }
   function nombreArch(tipo) { var c = cli(), n = (c ? c.nom : 'SinCliente').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40); return 'Cotizacion_' + S.hdr.num + '_' + n + '_' + tipo + '_' + fechaHoy() + '.pdf'; }
+  function b64de(bytes) { var s = '', CH = 0x8000; for (var i = 0; i < bytes.length; i += CH) s += String.fromCharCode.apply(null, bytes.subarray(i, i + CH)); return btoa(s); }
   function sharePdf(bytes, name) {
+    if (NATIVO) { try { window.AndroidBridge.sharePdf(b64de(bytes), name); return; } catch (e) { toast('No pude compartir: ' + e.message); return; } }
     var blob = new Blob([bytes], { type: 'application/pdf' }), file = null;
     try { file = new File([blob], name, { type: 'application/pdf' }); } catch (e) { }
     if (file && navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file], title: name }).catch(function (e) { if (e && e.name !== 'AbortError') descargar(blob, name); }); return; }
@@ -215,7 +217,7 @@
     h += '<div class="card"><h2>Historial</h2>' + (S.hist.length ? '<div class="list">' + S.hist.slice().reverse().map(function (q) { return '<div class="it"><div class="grow"><div class="t">N° ' + esc(q.hdr.num) + ' · ' + esc(q.cliNom || 'sin cliente') + '</div><div class="s">' + new Date(q.fecha).toLocaleDateString('es-CL') + ' · ' + q.lines.length + ' líneas · ' + clp(q.total) + (q.mg != null ? ' · mg ' + pc(q.mg) : '') + '</div></div><button class="btn sec sm" data-act="histAbrir" data-id="' + q.id + '">Abrir</button><button class="btn sec sm" data-act="histDup" data-id="' + q.id + '">Copiar</button><button class="btn sec sm" data-act="histDel" data-id="' + q.id + '">✕</button></div>'; }).join('') + '</div>' : '<div class="empty">Sin cotizaciones guardadas</div>') + '</div>';
     h += '<div class="card"><h2>Mis datos para el PDF</h2><div class="grid2"><div><label class="f">Nombre</label><input id="aEm" value="' + esc(S.aj.emisor) + '"></div><div><label class="f">Cargo</label><input id="aCa" value="' + esc(S.aj.cargo) + '"></div><div><label class="f">Teléfono</label><input id="aFo" value="' + esc(S.aj.fono) + '"></div><div><label class="f">Correo</label><input id="aMa" value="' + esc(S.aj.mail) + '"></div><div><label class="f">Próximo N° de cotización</label><input type="number" id="aNum" value="' + esc(S.aj.nextNum) + '"></div></div></div>';
     var ks = Object.keys(S.manual); if (ks.length) h += '<div class="card"><h2>Costos manuales activos</h2>' + ks.map(function (k) { return '<div class="row" style="padding:4px 0"><div class="grow">' + esc(k) + ' · ' + esc(((p && p.skus[k]) || {}).d || '') + '</div><b>' + clp(S.manual[k]) + '</b><button class="btn sec sm" data-act="costoDel" data-sku="' + esc(k) + '">✕</button></div>'; }).join('') + '</div>';
-    h += '<div class="card"><h2>Acerca de</h2><div class="mut" style="font-size:12px">Cotizador Vector ' + APPV + ' · Grupo Vector. Los datos se guardan solo en este teléfono.</div><button class="btn sec w" style="margin-top:8px" data-act="borrar">Borrar datos del teléfono</button></div>';
+    h += '<div class="card"><h2>Acerca de</h2><div class="mut" style="font-size:12px">Cotizador Vector ' + APPV + (NATIVO ? ' · app Android ' + esc(window.AndroidBridge.version()) : ' · web') + ' · Grupo Vector. Los datos se guardan solo en este teléfono.</div><button class="btn sec w" style="margin-top:8px" data-act="borrar">Borrar datos del teléfono</button></div>';
     return h;
   }
 
@@ -341,6 +343,9 @@
   Promise.all([IDB.get('pkg').catch(function () { return null; }), IDB.get('hist').catch(function () { return null; })]).then(function (r) {
     if (r[0]) setPkg(r[0]); S.hist = r[1] || []; if (!S.pkg) S.tab = 'cli'; render(); after(); recibirCompartido();
   });
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(function () { });
+  if (!NATIVO && 'serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(function () { });
+  /* app nativa (APK): archivo recibido con Compartir / Abrir con → Cotizador, y botón Atrás */
+  window._cotRecibir = function (b64, nombre) { try { var bin = atob(b64), u8 = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); cargarBytes(u8, nombre || 'archivo'); } catch (e) { alert('No pude leer el archivo: ' + e.message); } };
+  window._cotBack = function () { if ($('#sheet').classList.contains('on')) { closeSheet(); return true; } if (S.tab !== 'cli') { S.tab = 'cli'; save(); render(); after(); return true; } return false; };
   window._cot = { S: S, calc: calc, quote: quote, setPkg: setPkg };
 })();
