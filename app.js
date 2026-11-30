@@ -2,7 +2,7 @@
  * Los datos quedan solo en el teléfono (IndexedDB). Nada se envía a internet. */
 (function () {
   'use strict';
-  var C = window.CotCore, APPV = '1.3.0';
+  var C = window.CotCore, APPV = '1.3.1';
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var clp = C.clp, pc = C.pc, nf = C.nf;
